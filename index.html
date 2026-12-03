@@ -219,6 +219,15 @@ svg.hl .bx:not(.on){opacity:.4}
 .cmtg{display:inline-block;background:#FBEAEA;color:#8A1C16;font-weight:700;border-radius:6px;padding:1px 7px}
 .cmdet{margin-top:6px}.cmdet summary{font-size:14px;font-weight:700;color:#7A3E00;cursor:pointer;padding:3px 0}
 .cmt{width:100%;border-collapse:collapse;font-size:14px;margin-top:3px}.cmt th{text-align:left;font-weight:600;color:#696158;padding:3px 4px 3px 0;width:40%}.cmt td{padding:3px 4px;font-family:var(--mono)}.cmt tr+tr{border-top:1px solid #EEE8DC}
+.topt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid #E6E0D4;border-radius:12px;padding:10px;margin-bottom:7px;font:inherit;font-size:16px;background:#fff;color:#1F1C19}
+.topt .dot{width:22px;height:22px;border-radius:50%;border:2.5px solid #C9C0B3;flex:none}
+.topt.on{border-color:#4A7A00;background:#F3F7E6}.topt.on .dot{border:7px solid #4A7A00}
+.topt small{display:block;font-size:13px;color:#6B645C}
+.tchips{display:flex;flex-wrap:wrap;gap:6px}.tchips button{border:2px solid #E6E0D4;background:#fff;border-radius:18px;padding:7px 11px;font:inherit;font-size:15px;color:#4A433C}.tchips button.on{background:#696158;border-color:#696158;color:#fff}
+.tlbl{font-size:13px;font-weight:800;color:#6B645C;letter-spacing:.05em;margin:12px 0 6px}
+.tnota{background:#EEF5E1;border-radius:10px;padding:7px 10px;margin-top:6px}
+.tseg{background:#E3EEF7;border-radius:10px;padding:7px 10px;margin-top:6px}
+.tbtn{display:block;width:100%;margin-top:8px;border:0;background:#EA7600;color:#fff;border-radius:11px;padding:11px;font:inherit;font-size:16px;font-weight:800}
 </style>
 </head>
 <body>
@@ -261,6 +270,14 @@ svg.hl .bx:not(.on){opacity:.4}
     <div class="top"><div><b id="mTit">Registrar mantención</b><small id="mSub"></small></div><button class="xbtn" type="button" data-close aria-label="Cerrar">×</button></div>
     <div class="body" id="mBody"></div>
     <div class="foot"><div class="row"><button class="bsec" type="button" data-close>Cancelar</button><button class="bpri" type="button" id="mSave">Guardar</button></div></div>
+  </div>
+</div>
+<div class="modal" id="mTer" role="dialog" aria-modal="true" aria-labelledby="tTit">
+  <div class="sheet" style="top:auto;max-height:94vh">
+    <div class="grab"></div>
+    <div class="top"><div><b id="tTit">Actualizar condición</b><small id="tSub" style="font-family:inherit;font-size:13px"></small></div><button class="xbtn" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div class="body" id="tBody"></div>
+    <div class="foot"><div class="row"><button class="bsec" type="button" data-close>Cancelar</button><button class="bpri" type="button" id="tSave">Guardar</button></div></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -329,7 +346,7 @@ var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 var fold = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); };
 var nrm = function (s) { return fold(s).replace(/[^A-Z0-9]/g, ''); };
 var cap = function (s) { s = String(s || '').toLowerCase().replace(/-/g, ' '); s = s.replace(/\b(vdf|abb|mt|dcs|ssl|ot|tesys|nu)\b/gi, function (w) { return w.toUpperCase(); }).replace(/\bcentrifuga\b/i, 'centrífuga').replace(/\bvacio\b/i, 'vacío').replace(/\bgrua\b/i, 'grúa').replace(/\blubricacion\b/i, 'lubricación').replace(/\belectrica\b/i, 'eléctrica').replace(/\brele\b/i, 'relé').replace(/\b(vacon|siemens|multilin)\b/gi, function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }); return s.charAt(0).toUpperCase() + s.slice(1); };
-var VERSION = '1.10';
+var VERSION = '1.11';
 var CFG = { url: '', key: '', nombre: '' };
 try { CFG.url = localStorage.getItem('mt_url') || ''; CFG.key = localStorage.getItem('mt_key') || ''; CFG.nombre = localStorage.getItem('mt_nombre') || ''; } catch (e) {}
 function run(fn) {
@@ -677,26 +694,75 @@ function fx1(v) { return v == null || v === '' ? '—' : String(Math.round(Numbe
 function termoFases(e) {
   return ['R', 'S', 'T'].map(function (f, i) { var v = [e.r, e.s, e.t3][i], hi = e.fase === f; return '<span style="' + (hi ? 'color:#B3261E;font-weight:800' : '') + '">' + f + ' ' + fx1(v) + '</span>'; }).join(' · ') + ' °C';
 }
+function diasDesde(t) { return Math.max(0, Math.floor((Date.now() - t) / 864e5)); }
+function termoNotas(e) {
+  if (!e.notas || !e.notas.length) return '';
+  var norm = e.estado === 'NORMALIZADO', seg = e.estado === 'SEGUIMIENTO';
+  return '<div class="' + (seg ? 'tseg' : 'tnota') + '"' + (!norm && !seg ? ' style="background:#F4F1EA"' : '') + '>' +
+    (norm ? '<div style="font-size:14px;font-weight:800;color:#4A7A00">✓ NORMALIZADO · ' + esc(e.fAct) + '</div>' : seg ? '<div style="font-size:14px;font-weight:800;color:#1F4A66">↻ EN SEGUIMIENTO · ' + esc(e.fAct) + '</div>' : '') +
+    e.notas.map(function (l) { return '<div style="font-size:14px;margin-top:2px">' + esc(l) + '</div>'; }).join('') +
+    (norm ? '<div class="sub" style="font-size:12px;margin-top:3px">' + Math.max(0, Math.round((tFecha(e.fAct) - e.t) / 864e5)) + ' días abierto</div>' : '') + '</div>';
+}
+function tFecha(f) { var p = String(f || '').split('-'); return p.length === 3 ? new Date(+p[2], +p[1] - 1, +p[0], 12).getTime() : Date.now(); }
 function termoCard() {
   var T = S.m.termo;
   if (!T || !T.mcc) return '<section class="card" style="padding:10px 12px"><div class="sec" style="margin:0">TERMOGRAFÍA</div><div class="sub" style="font-size:15px;margin-top:4px">Este motor no está en una ruta de termografía de MCC.</div></section>';
-  var a = T.activo, nv = a ? NIV_TERMO[a.nivel] || NIV_TERMO.BAJO : null;
-  var h = '<section class="card" style="padding:10px 12px;border-left:6px solid ' + (nv ? nv[1] : '#BFB800') + '"><div style="display:flex;align-items:center;gap:8px"><div class="sec" style="margin:0">TERMOGRAFÍA · MCC ' + esc(T.mcc) + '</div>' +
+  var act = T.activos || (T.activo ? [T.activo] : []), top = act[0], nv = top ? NIV_TERMO[top.nivel] || NIV_TERMO.BAJO : null;
+  var h = '<section class="card" style="padding:10px 12px;border-left:6px solid ' + (nv ? nv[1] : '#4A7A00') + '"><div style="display:flex;align-items:center;gap:8px"><div class="sec" style="margin:0">TERMOGRAFÍA · MCC ' + esc(T.mcc) + '</div>' +
     (T.ultima ? '<span class="sub" style="margin-left:auto;font-size:13px">Última ruta ' + esc(T.ultima.f) + '</span>' : '') + '</div>';
-  if (a) h += '<div style="margin-top:8px;background:' + nv[2] + ';border-radius:10px;padding:8px 10px"><div style="display:flex;gap:8px;align-items:center"><b style="color:' + nv[1] + ';font-size:16px">' + esc(a.nivel) + '</b><span style="font-size:15px">' + esc(a.zona) + '</span></div>' +
-    '<div style="font-size:16px;margin-top:3px">ΔT <b>' + fx1(a.dt) + ' °C</b> · ' + termoFases(a) + '</div>' +
-    (a.acc && a.acc.length ? '<div style="font-size:14px;margin-top:3px;color:#4A433C">' + a.acc.map(esc).join(' · ') + '</div>' : '') +
-    (a.links && a.links.length ? '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + a.links.map(function (l, i) { return '<a href="' + esc(l) + '" target="_blank" rel="noopener" class="lnk">📄 Informe FLIR' + (a.links.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join('') + '</div>' : '<div class="sub" style="font-size:13px;margin-top:4px">Sin informe FLIR adjunto</div>') + '</div>';
-  else h += '<div style="font-size:15px;margin-top:6px">' + (T.ultima ? '✓ Sin punto caliente en la última ruta (' + esc(T.ultima.f) + (T.ultima.ejec ? ' · ' + esc(T.ultima.ejec) : '') + ')' : 'La ruta de este MCC aún no se ha ejecutado.') + '</div>';
-  var hist = (T.eventos || []).filter(function (e) { return !a || e.id !== a.id; });
+  act.forEach(function (a) {
+    var n = NIV_TERMO[a.nivel] || NIV_TERMO.BAJO;
+    h += '<div style="margin-top:8px;background:' + n[2] + ';border-radius:10px;padding:8px 10px"><div style="display:flex;gap:8px;align-items:center"><b style="color:' + n[1] + ';font-size:16px">' + esc(a.nivel) + '</b><span style="font-size:15px">' + esc(a.zona) + '</span><span class="sub" style="margin-left:auto;font-size:13px">' + esc(a.f) + '</span></div>' +
+      '<div style="font-size:16px;margin-top:3px">ΔT <b>' + fx1(a.dt) + ' °C</b> · ' + termoFases(a) + '</div>' +
+      (a.acc && a.acc.length ? '<div style="font-size:14px;margin-top:3px;color:#4A433C">' + a.acc.map(esc).join(' · ') + '</div>' : '') +
+      (a.links && a.links.length ? '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + a.links.map(function (l, i) { return '<a href="' + esc(l) + '" target="_blank" rel="noopener" class="lnk">📄 Informe FLIR' + (a.links.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join('') + '</div>' : '<div class="sub" style="font-size:13px;margin-top:4px">Sin informe FLIR adjunto</div>') +
+      '<div class="sub" style="font-size:13px;margin-top:6px">⏳ Abierto hace ' + diasDesde(a.t) + ' día' + (diasDesde(a.t) === 1 ? '' : 's') + '</div>' + termoNotas(a) + '</div>' +
+      (S.cfg.puedeEditar ? '<button class="tbtn" type="button" data-tact="' + esc(a.id) + '">🔧 Actualizar condición</button>' : '');
+  });
+  if (!act.length) h += '<div style="font-size:15px;margin-top:6px">' + (T.ultima ? '✓ Sin puntos calientes activos' + ((T.eventos || []).length ? '' : ' (última ruta ' + esc(T.ultima.f) + (T.ultima.ejec ? ' · ' + esc(T.ultima.ejec) : '') + ')') : 'La ruta de este MCC aún no se ha ejecutado.') + '</div>';
+  var ids = act.map(function (a) { return a.id; });
+  var hist = (T.eventos || []).filter(function (e) { return ids.indexOf(e.id) < 0; });
   if (hist.length) h += '<div class="sub" style="font-size:12px;font-weight:800;letter-spacing:.06em;margin:10px 0 2px">HISTORIAL · ' + hist.length + '</div>' + hist.map(function (e) {
     var n = NIV_TERMO[e.nivel] || NIV_TERMO.BAJO;
     return '<div style="border-top:1px solid #E6E0D4;padding:7px 0"><div style="display:flex;gap:8px;align-items:center"><b style="font-size:15px">' + esc(e.f) + '</b><span style="font-size:12px;font-weight:800;color:' + n[1] + ';background:' + n[2] + ';border-radius:5px;padding:1px 6px">' + esc(e.nivel) + '</span><span class="sub" style="font-size:13px;margin-left:auto">' + esc(e.zona) + '</span></div>' +
       '<div style="font-size:14px">ΔT ' + fx1(e.dt) + ' °C · ' + termoFases(e) + '</div>' +
-      (e.links && e.links.length ? '<div style="margin-top:3px">' + e.links.map(function (l, i) { return '<a href="' + esc(l) + '" target="_blank" rel="noopener" class="lnk sm">📄 FLIR' + (e.links.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join(' ') + '</div>' : '') + '</div>';
+      (e.links && e.links.length ? '<div style="margin-top:3px">' + e.links.map(function (l, i) { return '<a href="' + esc(l) + '" target="_blank" rel="noopener" class="lnk sm">📄 FLIR' + (e.links.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join(' ') + '</div>' : '') + termoNotas(e) + '</div>';
   }).join('');
   return h + '</section>';
 }
+/* Actualizar condición de un punto caliente (cierre manual) */
+var TER_EST = [['NORMALIZADO', 'Normalizado', 'Se intervino y el punto quedó en condición normal'], ['SEGUIMIENTO', 'Intervenido · en seguimiento', 'Se intervino; verificar en la próxima ruta'], ['NOTA', 'Sin cambios', 'Solo agregar una nota; sigue activo']];
+var TER_ACC = ['Cambio de partidor', 'Cambio de tomacorriente', 'Apriete de terminales', 'Limpieza de contactos', 'Cambio de componente', 'Instalar ventilación forzada'];
+var TS = null;
+function abrirTermo(id) {
+  var a = ((S.m.termo || {}).activos || []).filter(function (x) { return x.id === id; })[0]; if (!a) return;
+  var hoy = new Date(), iso = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  TS = { a: a, est: 'NORMALIZADO', acc: [] };
+  $('#tSub').textContent = 'Punto caliente ' + a.f + ' · ' + a.nivel + ' · ' + a.zona;
+  $('#tBody').innerHTML = '<div class="tlbl">NUEVA CONDICIÓN</div><div id="tEst">' + TER_EST.map(function (e) { return '<button type="button" class="topt' + (e[0] === TS.est ? ' on' : '') + '" data-test="' + e[0] + '"><span class="dot"></span><span><b>' + e[1] + '</b><small>' + e[2] + '</small></span></button>'; }).join('') + '</div>' +
+    '<div class="tlbl">QUÉ SE HIZO</div><div class="tchips" id="tAcc">' + TER_ACC.map(function (x) { return '<button type="button" data-tacc="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+    '<div class="tlbl">DESCRIPCIÓN</div><textarea id="tDesc" rows="3" placeholder="Ej.: se cambió el partidor en la detención del 01-12 (OT …). Medición posterior R · S · T °C" style="width:100%;font:inherit;font-size:16px;border:2px solid #E6E0D4;border-radius:10px;padding:10px"></textarea>' +
+    '<div class="tlbl">FECHA</div><input type="date" id="tFec" value="' + iso + '" style="width:100%;font:inherit;font-size:16px;border:2px solid #E6E0D4;border-radius:10px;padding:10px">' +
+    '<div class="sub" style="font-size:13px;margin-top:8px">Registra: <b>' + esc(S.cfg.usuario || 'tu usuario') + '</b> · el evento queda en el historial del motor.</div><div id="tErr"></div>';
+  abrirModal('mTer');
+}
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-tact]'); if (b) { abrirTermo(b.getAttribute('data-tact')); return; }
+  b = ev.target.closest('[data-test]');
+  if (b && TS) { TS.est = b.getAttribute('data-test'); document.querySelectorAll('#tEst .topt').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+  b = ev.target.closest('[data-tacc]');
+  if (b && TS) { var v = b.getAttribute('data-tacc'), i = TS.acc.indexOf(v); if (i >= 0) TS.acc.splice(i, 1); else TS.acc.push(v); b.classList.toggle('on', i < 0); }
+});
+$('#tSave').addEventListener('click', function () {
+  if (!TS) return;
+  var desc = $('#tDesc').value.trim(), f = $('#tFec').value.split('-');
+  if (!desc && !TS.acc.length) { $('#tErr').innerHTML = '<div class="alert">Elige qué se hizo o escribe una descripción.</div>'; return; }
+  var b = $('#tSave'); b.disabled = true; b.textContent = 'Guardando…';
+  run('actualizarTermo', { id: TS.a.id, motor: TS.a.motor, tag: S.m.tag, mcc: S.m.termo.mcc, estado: TS.est, accion: TS.acc.join(', '), desc: desc, fecha: f.length === 3 ? f[2] + '-' + f[1] + '-' + f[0] : '' })
+    .then(function (t) { S.m.termo = t; guardarCache(S.m); cerrarModal('mTer'); toast(TS.est === 'NORMALIZADO' ? 'Condición guardada · sale de Alertas' : 'Condición guardada'); TS = null; render(); })
+    .catch(function (e) { $('#tErr').innerHTML = '<div class="alert">' + esc(errMsg(e)) + '</div>'; })
+    .then(function () { b.disabled = false; b.textContent = 'Guardar'; });
+});
 /* ====== Cambios de motor (planilla ICM_WEB, hoja Registro, + PDF de pautas) ====== */
 function cmFila(k, a, b) { return '<tr><th>' + k + '</th><td>' + (a == null || a === '' ? '—' : esc(a)) + '</td><td>' + (b == null || b === '' ? '—' : esc(b)) + '</td></tr>'; }
 function cambiosCard() {
