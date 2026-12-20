@@ -359,7 +359,7 @@ var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 var fold = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); };
 var nrm = function (s) { return fold(s).replace(/[^A-Z0-9]/g, ''); };
 var cap = function (s) { s = String(s || '').toLowerCase().replace(/-/g, ' '); s = s.replace(/\b(vdf|abb|mt|dcs|ssl|ot|tesys|nu)\b/gi, function (w) { return w.toUpperCase(); }).replace(/\bcentrifuga\b/i, 'centrífuga').replace(/\bvacio\b/i, 'vacío').replace(/\bgrua\b/i, 'grúa').replace(/\blubricacion\b/i, 'lubricación').replace(/\belectrica\b/i, 'eléctrica').replace(/\brele\b/i, 'relé').replace(/\b(vacon|siemens|multilin)\b/gi, function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }); return s.charAt(0).toUpperCase() + s.slice(1); };
-var VERSION = '1.12';
+var VERSION = '1.13';
 var CFG = { url: '', key: '', nombre: '' };
 try { CFG.url = localStorage.getItem('mt_url') || ''; CFG.key = localStorage.getItem('mt_key') || ''; CFG.nombre = localStorage.getItem('mt_nombre') || ''; } catch (e) {}
 function run(fn) {
@@ -373,7 +373,7 @@ function run(fn) {
 }
 function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2800); }
 function online(ok, txt) { var e = $('#online'); e.classList.toggle('off', !ok); e.querySelector('span').textContent = txt; }
-document.addEventListener('click', function (ev) { if (ev.target.closest('#online') && S.m && !S.cargando) { toast('Actualizando datos de rutas, termografía y cambios…'); cargar(S.m.tag, 'none', true); } });
+document.addEventListener('click', function (ev) { if (ev.target.closest('#online') && S.m && !S.cargando) { toast('Actualizando datos de rutas, termografía y cambios…'); cargar(S.m.tag, 'none', true); pqSync(false); } });
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function errMsg(e) { return (e && e.message) ? e.message : String(e); }
@@ -436,6 +436,7 @@ function guardarCache(m) {
   c[m.tag] = { t: Date.now(), m: m };
   var ks = Object.keys(c).sort(function (a, b) { return c[b].t - c[a].t; });
   [20, 8, 2].some(function (n) { ks.slice(n).forEach(function (k) { delete c[k]; }); try { localStorage.setItem('mt_mot', JSON.stringify(c)); return true; } catch (e) { return false; } });
+  pqActualizarMotor(m);
 }
 function mostrarMotor(m, how) {
   var otro = !S.m || S.m.tag !== m.tag;
@@ -446,6 +447,8 @@ function mostrarMotor(m, how) {
 }
 function cargar(tag, how, forzar) {
   how = how || 'push';
+  var pm = !forzar && pqMotor(tag);
+  if (pm) { $('#q').value = tag; S.cargando = false; mostrarMotor(pm, how); return Promise.resolve(); }
   S.cargando = true; $('#q').value = tag;
   var cm = motorCache(tag);
   if (cm) { mostrarMotor(cm, how); online(true, 'Actualizando…'); }
@@ -1218,6 +1221,7 @@ $('#cfgb').addEventListener('click', function () {
   $('#ajSub').textContent = 'versión ' + VERSION + (ms ? ' · última carga ' + sg(ms.total) + ' s (rutas ' + sg(ms.rutas) + ', termografía ' + sg(ms.termo) + ', cambios ' + sg(ms.cambios) + ')' : '');
   $('#ajBody').innerHTML = '<p class="sub" style="margin:10px 2px">Conectado a la API <b>' + esc(api) + '</b> · los cambios se registran como <b>' + esc(CFG.nombre || '—') + '</b></p>' +
     '<div id="temaBox">' + temaHtml() + '</div>' +
+    '<div id="pqBox">' + pqHtml() + '</div>' +
     '<button class="ajb" type="button" data-aj="setup">Cambiar URL, clave o nombre</button>' +
     '<button class="ajb" type="button" data-aj="recargar">Recargar la app</button>' +
     '<button class="ajb" type="button" data-aj="cache">Borrar fichas guardadas sin señal</button>' +
@@ -1230,10 +1234,10 @@ $('#ajBody').addEventListener('click', function (e) {
   var k = a.dataset.aj; cerrarModal('mAj');
   if (k === 'setup') mostrarSetup();
   else if (k === 'recargar') location.reload();
-  else if (k === 'cache') { try { localStorage.removeItem('mt_mot'); } catch (x) {} toast('Fichas guardadas borradas'); }
+  else if (k === 'cache') { try { localStorage.removeItem('mt_mot'); } catch (x) {} pqBorrar(); toast('Fichas y copia local borradas'); }
   else if (k === 'salir' && window.confirm('¿Desconectar este celular? Se borran la clave y las copias guardadas.')) {
     ['mt_url', 'mt_key', 'mt_nombre', 'mt_cfg', 'mt_mot', 'motores.ultimo'].forEach(function (x) { try { localStorage.removeItem(x); } catch (y) {} });
-    location.reload();
+    pqBorrar().then(function () { location.reload(); });
   }
 });
 if ('serviceWorker' in navigator && !window.__mockApi) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
@@ -1273,7 +1277,115 @@ document.addEventListener('click', function (e) {
 setInterval(aplicarTema, 60000);
 aplicarTema();
 
-init();
+
+/* ====== Copia local: todos los motores guardados en el celular (IndexedDB) ======
+   El servidor arma un paquete con todas las fichas (getPaquete). La app lo guarda y abre las fichas
+   al instante y sin señal. Revisa si hay datos nuevos al abrir y cada 30 min; «Actualizar copia ahora»
+   en Ajustes lo fuerza. Si el Apps Script aún no tiene getPaquete, la app sigue funcionando como antes. */
+var PQ = { d: null, ok: true, cargando: false, chk: 0, err: '', over: {} };
+var PQ_MIN = 30;
+try { PQ.over = JSON.parse(lsGet('mt_pq_over') || '{}') || {}; PQ.chk = +lsGet('mt_pq_chk') || 0; } catch (e) {}
+function pqDb() {
+  if (pqDb.p) return pqDb.p;
+  pqDb.p = new Promise(function (ok, ko) {
+    if (!window.indexedDB) return ko(new Error('Sin IndexedDB'));
+    var r = indexedDB.open('motores', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+    r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+  });
+  return pqDb.p;
+}
+function pqIdb(modo, k, v) {
+  return pqDb().then(function (db) { return new Promise(function (ok, ko) {
+    var st = db.transaction('kv', modo === 'get' ? 'readonly' : 'readwrite').objectStore('kv');
+    var q = modo === 'get' ? st.get(k) : modo === 'del' ? st.delete(k) : st.put(v, k);
+    q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ko(q.error); };
+  }); });
+}
+function pqMotor(tag) { var d = PQ.d; return d && d.motores && d.motores[tag] && d.motores[tag].registros && d.motores[tag].registros.length ? d.motores[tag] : null; }
+function pqFecha() {
+  if (!PQ.d || !PQ.d.creado) return '';
+  var d = new Date(PQ.d.creado), p = function (n) { return String(n).padStart(2, '0'); };
+  return p(d.getDate()) + '-' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function pqIniciar() {
+  if (window.__gas) return Promise.resolve();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  return pqIdb('get', 'paquete').then(function (d) {
+    if (d && d.motores) {
+      PQ.d = d;
+      if (!lsGet('mt_cfg') && d.inicio) lsSet('mt_cfg', JSON.stringify(d.inicio));
+      if (!lsGet('mt_al') && d.alertas) lsSet('mt_al', JSON.stringify(d.alertas));
+    }
+  }).catch(function () {});
+}
+function pqDecodificar(r) {
+  if (r.json) return Promise.resolve(JSON.parse(r.json));
+  var bin = atob(r.gz), u = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse);
+}
+function pqGuardar(d) {
+  // Lo editado en este celular después de armado el paquete se conserva hasta que el paquete lo incluya
+  var creado = new Date(d.creado).getTime() || 0, viejo = PQ.d;
+  Object.keys(PQ.over).forEach(function (tag) {
+    if (PQ.over[tag] > creado && viejo && viejo.motores && viejo.motores[tag]) d.motores[tag] = viejo.motores[tag];
+    else delete PQ.over[tag];
+  });
+  lsSet('mt_pq_over', JSON.stringify(PQ.over));
+  PQ.d = d;
+  if (d.inicio && d.inicio.indice) { lsSet('mt_cfg', JSON.stringify(d.inicio)); if (!S.cfg) { S.cfg = d.inicio; S.idx = d.inicio.indice; } }
+  if (d.alertas) { AL.d = d.alertas; lsSet('mt_al', JSON.stringify(d.alertas)); alBadge(); if (!S.m) render(); }
+  if (S.m && d.motores[S.m.tag] && !document.querySelector('.modal.on')) { S.m = d.motores[S.m.tag]; S.reg = Math.min(S.reg, S.m.registros.length - 1); render(); }
+  return pqIdb('put', 'paquete', d).catch(function () {});
+}
+function pqActualizarMotor(m) {
+  if (!PQ.d || !PQ.d.motores || !m || !m.tag || !m.registros || !m.registros.length) return;
+  PQ.d.motores[m.tag] = m; PQ.over[m.tag] = Date.now();
+  lsSet('mt_pq_over', JSON.stringify(PQ.over));
+  clearTimeout(pqActualizarMotor.t);
+  pqActualizarMotor.t = setTimeout(function () { pqIdb('put', 'paquete', PQ.d).catch(function () {}); }, 800);
+}
+function pqSync(forzar) {
+  if (window.__gas || !PQ.ok || PQ.cargando || (!window.__mockApi && (!CFG.url || !CFG.key))) return Promise.resolve(false);
+  PQ.cargando = true; PQ.err = ''; pintarPq();
+  var fmt = typeof DecompressionStream === 'function' ? '' : 'json';
+  var p = forzar ? run('actualizarPaquete', fmt) : run('getPaquete', PQ.d ? PQ.d.v : '', fmt);
+  return p.then(function (r) {
+    PQ.chk = Date.now(); lsSet('mt_pq_chk', String(PQ.chk));
+    if (r.igual) return false;
+    return pqDecodificar(r).then(function (d) { return pqGuardar(d).then(function () { return true; }); });
+  }).catch(function (e) {
+    PQ.err = errMsg(e);
+    if (/no permitida/i.test(PQ.err)) PQ.ok = false;   // el Apps Script aún no tiene la copia local
+    if (forzar) throw e;
+    return false;
+  }).then(function (x) { PQ.cargando = false; pintarPq(); return x; }, function (e) { PQ.cargando = false; pintarPq(); throw e; });
+}
+function pqBorrar() { PQ.d = null; PQ.over = {}; try { localStorage.removeItem('mt_pq_over'); localStorage.removeItem('mt_pq_chk'); } catch (e) {} return pqIdb('del', 'paquete').catch(function () {}); }
+function pqHtml() {
+  if (window.__gas) return '';
+  var d = PQ.d, n = d && d.motores ? Object.keys(d.motores).length : 0;
+  var est = !PQ.ok ? 'Falta activar la copia local en el Apps Script (ejecutar instalarCopiaLocal).' :
+    PQ.cargando ? 'Actualizando la copia local… puede tardar 1 a 2 minutos.' :
+    d ? n + ' motores guardados en este celular · datos del ' + esc(pqFecha()) : 'Aún no hay copia local en este celular.';
+  return '<div class="fsec" style="margin-top:14px">COPIA LOCAL</div>' +
+    '<div class="sub" style="font-size:15px;margin:0 2px 4px;line-height:1.4">' + est + (PQ.err && PQ.ok ? '<br><span style="color:#B3261E">' + esc(PQ.err) + '</span>' : '') + '</div>' +
+    (PQ.ok ? '<button class="ajb" type="button" data-pq="1"' + (PQ.cargando ? ' disabled style="opacity:.55"' : '') + '>' + (PQ.cargando ? 'Actualizando…' : 'Actualizar copia ahora') + '</button>' : '') +
+    '<div class="sub" style="font-size:13px;margin:6px 2px 0">Se revisa sola al abrir la app y cada ' + PQ_MIN + ' minutos.</div>';
+}
+function pintarPq() { var b = document.getElementById('pqBox'); if (b) b.innerHTML = pqHtml(); }
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('[data-pq]') || PQ.cargando) return;
+  toast('Actualizando la copia local…');
+  pqSync(true).then(function () { toast('Copia local actualizada · ' + Object.keys((PQ.d || {}).motores || {}).length + ' motores'); })
+    .catch(function (x) { toast('No se pudo actualizar: ' + errMsg(x)); });
+});
+function pqRevisar() { if (Date.now() - PQ.chk > PQ_MIN * 60e3 && !document.hidden) pqSync(false); }
+setInterval(pqRevisar, 60e3);
+document.addEventListener('visibilitychange', pqRevisar);
+
+pqIniciar().then(function () { init(); setTimeout(function () { pqSync(false); }, 1500); });
 </script>
 </body>
 </html>
