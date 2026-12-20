@@ -1216,7 +1216,7 @@ $('#cbtn').addEventListener('click', function () {
   }).then(function () { b.disabled = false; b.textContent = 'Conectar'; });
 });
 $('#cfgb').addEventListener('click', function () {
-  var api = CFG.url ? CFG.url.replace(/^https:\/\/script\.google\.com\/macros\/s\//, '').slice(0, 10) + '…' : 'vista previa';
+  var api = CFG.url ? CFG.url.replace(/^https:\/\/script\.google\.com\/macros\/s\//, '').slice(0, 10) + '…' : window.__gas ? 'Apps Script' : 'vista previa';
   var ms = S.ms, sg = function (x) { return (x / 1000).toFixed(1).replace('.', ','); };
   $('#ajSub').textContent = 'versión ' + VERSION + (ms ? ' · última carga ' + sg(ms.total) + ' s (rutas ' + sg(ms.rutas) + ', termografía ' + sg(ms.termo) + ', cambios ' + sg(ms.cambios) + ')' : '');
   $('#ajBody').innerHTML = '<p class="sub" style="margin:10px 2px">Conectado a la API <b>' + esc(api) + '</b> · los cambios se registran como <b>' + esc(CFG.nombre || '—') + '</b></p>' +
