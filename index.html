@@ -1223,6 +1223,7 @@ $('#cfgb').addEventListener('click', function () {
     '<div id="temaBox">' + temaHtml() + '</div>' +
     '<div id="pqBox">' + pqHtml() + '</div>' +
     '<button class="ajb" type="button" data-aj="setup">Cambiar URL, clave o nombre</button>' +
+    (window.__gas ? '' : '<a class="ajb" href="pc/" target="_blank" rel="noopener" style="text-decoration:none">Abrir versión PC (pantalla ancha)</a>') +
     '<button class="ajb" type="button" data-aj="recargar">Recargar la app</button>' +
     '<button class="ajb" type="button" data-aj="cache">Borrar fichas guardadas sin señal</button>' +
     '<button class="ajb dan" type="button" data-aj="salir">Desconectar este celular</button>' +
