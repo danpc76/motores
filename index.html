@@ -177,6 +177,7 @@ svg.hl .bx:not(.on){opacity:.4}
 .alb .bdg{position:absolute;top:-7px;right:-7px;background:#B3261E;color:#fff;border-radius:9px;font-size:11px;font-weight:800;min-width:18px;height:18px;line-height:18px;padding:0 4px;text-align:center;display:none}
 .alb.hay .bdg{display:block}
 .altl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
+.altl.a5{grid-template-columns:repeat(5,1fr)}.altl.a5 button{font-size:12px}
 .altl button{border:2px solid var(--line);border-radius:10px;background:#fff;padding:6px 2px;text-align:center;font-size:12px;color:var(--ink2);line-height:1.15}
 .altl button b{display:block;font-size:24px;font-family:var(--mono)}
 .altl button.on{border-color:#3B2A1E;background:#F4F1EA;color:#3B2A1E}
@@ -227,6 +228,15 @@ svg.hl .bx:not(.on){opacity:.4}
 .tlbl{font-size:13px;font-weight:800;color:#6B645C;letter-spacing:.05em;margin:12px 0 6px}
 .tnota{background:#EEF5E1;border-radius:10px;padding:7px 10px;margin-top:6px}
 .tseg{background:#E3EEF7;border-radius:10px;padding:7px 10px;margin-top:6px}
+.seg.s3{grid-template-columns:1fr 1fr 1fr}
+.cz{display:flex;height:22px;border-radius:7px;overflow:hidden;margin:6px 0 4px;background:#EEE9DF}
+.cz i{display:block;height:100%}
+.czl{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:14px;color:var(--ink2)}
+.czl b{color:var(--ink)}.czl span{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.wk{display:grid;gap:5px;align-items:end;height:96px;margin-top:6px}
+.wk div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut)}
+.wk i{display:block;width:100%;border-radius:4px 4px 0 0}
+.cnote{font-size:13px;color:var(--mut);line-height:1.35;padding:2px 4px}
 .tbtn{display:block;width:100%;margin-top:8px;border:0;background:#EA7600;color:#fff;border-radius:11px;padding:11px;font:inherit;font-size:16px;font-weight:800}
 </style>
 <style>
@@ -359,7 +369,7 @@ var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, f
 var fold = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); };
 var nrm = function (s) { return fold(s).replace(/[^A-Z0-9]/g, ''); };
 var cap = function (s) { s = String(s || '').toLowerCase().replace(/-/g, ' '); s = s.replace(/\b(vdf|abb|mt|dcs|ssl|ot|tesys|nu)\b/gi, function (w) { return w.toUpperCase(); }).replace(/\bcentrifuga\b/i, 'centrífuga').replace(/\bvacio\b/i, 'vacío').replace(/\bgrua\b/i, 'grúa').replace(/\blubricacion\b/i, 'lubricación').replace(/\belectrica\b/i, 'eléctrica').replace(/\brele\b/i, 'relé').replace(/\b(vacon|siemens|multilin)\b/gi, function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }); return s.charAt(0).toUpperCase() + s.slice(1); };
-var VERSION = '1.13';
+var VERSION = '1.14';
 var CFG = { url: '', key: '', nombre: '' };
 try { CFG.url = localStorage.getItem('mt_url') || ''; CFG.key = localStorage.getItem('mt_key') || ''; CFG.nombre = localStorage.getItem('mt_nombre') || ''; } catch (e) {}
 function run(fn) {
@@ -373,7 +383,7 @@ function run(fn) {
 }
 function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2800); }
 function online(ok, txt) { var e = $('#online'); e.classList.toggle('off', !ok); e.querySelector('span').textContent = txt; }
-document.addEventListener('click', function (ev) { if (ev.target.closest('#online') && S.m && !S.cargando) { toast('Actualizando datos de rutas, termografía y cambios…'); cargar(S.m.tag, 'none', true); pqSync(false); } });
+document.addEventListener('click', function (ev) { if (ev.target.closest('#online') && S.m && !S.cargando) { toast('Actualizando datos de rutas, termografía y cambios…'); cargar(S.m.tag, 'none', true); pqSync(false); crSync(false); } });
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function errMsg(e) { return (e && e.message) ? e.message : String(e); }
@@ -815,6 +825,8 @@ function obsInfo() {
   });
   var ta = S.m.termo && S.m.termo.activo;
   if (ta) { var nt = (NIV_TERMO[ta.nivel] || NIV_TERMO.BAJO)[0]; if (o.n < 0) o.n = 0; if (!o.items.length) o.go = 'mant'; o.n = Math.max(o.n, nt); o.items.push('Punto caliente ' + ta.nivel.toLowerCase() + ' (' + ta.zona + '): ΔT ' + fx1(ta.dt) + ' °C · ' + ta.f); }
+  var cc = crMotor(S.m.tag);
+  if (cc && cc.m100 > 0) { if (o.n < 0) o.n = 0; o.n = 2; o.items.push('Corriente sobre la nominal: ' + crHoraTxt(cc.m100) + ' h (máx ' + crNum(cc.max) + ' %) · informe PI ' + cc.semana); }
   (S.m.mantenciones || []).forEach(function (x) {
     if (/^OBSERV/.test(fold(x.tipo)) && !x.cerrada) { o.n = Math.max(o.n, x.nivel === 'ALTA' ? 2 : 1); o.items.push('Observación ' + x.f + ': ' + x.det); }
   });
@@ -866,7 +878,8 @@ function oper() {
   var nA = vib ? 'VIB. VERTICAL' : 'T° MOTRIZ (LA)', nB = vib ? 'VIB. HORIZONTAL' : 'T° VENTILADOR (LNA)';
   var sA = vib ? 'Vertical' : 'Motriz', sB = vib ? 'Horizontal' : 'Ventilador';
   var todas = S.m.inspecciones || [];
-  var h = hdrMini() + '<div class="seg" role="group" aria-label="Variable"><button type="button" data-mode="temp" class="' + (!vib ? 'on' : '') + '">Temperatura</button><button type="button" data-mode="vib" class="' + (vib ? 'on' : '') + '">Vibración</button></div>';
+  var h = hdrMini() + '<div class="seg s3" role="group" aria-label="Variable"><button type="button" data-mode="temp" class="' + (S.mode === 'temp' ? 'on' : '') + '">Temperatura</button><button type="button" data-mode="vib" class="' + (vib ? 'on' : '') + '">Vibración</button><button type="button" data-mode="corr" class="' + (S.mode === 'corr' ? 'on' : '') + '">Corriente</button></div>';
+  if (S.mode === 'corr') return h + corrHtml();
   var rs = S.m.rutas || [];
   if (rs.length) h += '<div class="card" style="padding:6px 10px"><div class="sub">' + rs.map(function (x) { return '<b style="color:#3B2A1E">' + esc(x.label) + '</b> · posición ' + x.pos + ' · código ' + esc(x.codigo) + ' · ' + x.conDatos + ' lecturas con datos' + (x.error ? ' · <b style="color:#B3261E">' + esc(x.error) + '</b>' : ''); }).join('<br>') + '</div></div>';
   if (!todas.length && rs.length) return h + '<div class="card empty">El motor está en la ruta, pero no se encontraron lecturas.<br><small>' + rs.map(function (x) { return esc(rutaCorta(x)) + ': ' + (x.error || (x.filas + ' ejecuciones leídas; columna del motor ' + esc(x.columna))); }).join('<br>') + '</small></div>';
@@ -1148,31 +1161,33 @@ function cargarAlertas() {
 }
 function alMotores() {
   var g = {};
-  ((AL.d && AL.d.items) || []).forEach(function (x) { (g[x.tag] = g[x.tag] || { tag: x.tag, desc: x.desc, mcc: x.mcc, n: 0, t: 0, it: [] }).it.push(x); });
+  ((AL.d && AL.d.items) || []).concat(crAlertas()).forEach(function (x) { (g[x.tag] = g[x.tag] || { tag: x.tag, desc: x.desc, mcc: x.mcc, n: 0, t: 0, it: [] }).it.push(x); });
   return Object.keys(g).map(function (k) { var m = g[k]; m.it.forEach(function (x) { m.n = Math.max(m.n, x.nivel); m.t = Math.max(m.t, x.t || 0); }); m.it.sort(function (a, b) { return b.nivel - a.nivel || (b.t || 0) - (a.t || 0); }); return m; })
     .sort(function (a, b) { return b.n - a.n || b.it.length - a.it.length || b.t - a.t; });
 }
 function alBadge() { var n = alMotores().filter(function (m) { return m.n === 2; }).length; $('#alN').textContent = n; $('#alb').classList.toggle('hay', n > 0); }
 function haceTxt(t) { if (!t) return ''; var d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días'; }
-var AL_TIPO = { TEMP: 'TEMP', VIB: 'VIB', PC: 'P. CALIENTE', OBS: 'OBSERV.' };
+var AL_TIPO = { TEMP: 'TEMP', VIB: 'VIB', PC: 'P. CALIENTE', OBS: 'OBSERV.', CORR: 'CORRIENTE' };
 function alLinea(x) {
   var f1 = function (v) { return String(v).replace('.', ','); };
   var q = x.tipo === 'PC' ? esc(x.punto || 'Punto caliente') + (x.valor != null ? ' · ' + f1(x.valor) + ' °C' : '') + (x.dt != null ? ' · ΔT ' + f1(x.dt) + ' °C' : '')
-    : x.tipo === 'OBS' ? esc(x.det || '') : esc(x.var) + ' ' + f1(x.valor) + ' ' + esc(x.u);
+    : x.tipo === 'OBS' ? esc(x.det || '') : x.tipo === 'CORR' ? 'Corriente ' + (x.nivel === 2 ? 'sobre la nominal ' : 'sobre 90 % · máx ') + f1(x.valor) + ' %' : esc(x.var) + ' ' + f1(x.valor) + ' ' + esc(x.u);
   var lim = x.lim != null && (x.tipo === 'TEMP' || x.tipo === 'VIB') ? ' <small style="display:inline;font-size:13px">(límite ' + f1(x.lim) + ')</small>' : '';
-  return '<div class="ln"><span class="ty ' + (x.tipo === 'OBS' ? 'OBS' : 'n' + x.nivel) + '">' + AL_TIPO[x.tipo] + '</span><div style="min-width:0"><b>' + q + '</b>' + lim + '<small>' + esc(x.fuente || '') + ' · ' + esc(x.f || '') + ' · ' + haceTxt(x.t) + (x.estado ? ' · ' + esc(x.estado) : '') + '</small></div></div>';
+  return '<div class="ln"><span class="ty ' + (x.tipo === 'OBS' ? 'OBS' : 'n' + x.nivel) + '">' + AL_TIPO[x.tipo] + '</span><div style="min-width:0"><b>' + q + '</b>' + lim + '<small>' + esc(x.fuente || '') + (x.tipo === 'CORR' ? ' · ' + crHoraTxt(x.nivel === 2 ? x.h100 : x.h90) + ' h ' + (x.nivel === 2 ? '&gt; 100 %' : '&gt; 90 %') : '') + ' · ' + esc(x.f || '') + ' · ' + haceTxt(x.t) + (x.estado ? ' · ' + esc(x.estado) : '') + '</small></div></div>';
 }
 function alRender() {
   var ms = alMotores(), d = AL.d || {};
   var cuenta = function (fn) { return ms.filter(fn).length; };
   var tiene = function (tipo) { return function (m) { return m.it.some(function (x) { return x.tipo === tipo && x.nivel === 2; }); }; };
-  var fil = { TODAS: function () { return true; }, TEMP: tiene('TEMP'), VIB: tiene('VIB'), PC: tiene('PC'), VIG: function (m) { return m.n === 1; } };
-  var tl = [['TEMP', 'Temperatura', 'r'], ['VIB', 'Vibración', 'r'], ['PC', 'Punto caliente', 'r'], ['VIG', 'Vigilar', 'a']];
-  var h = '<div class="altl">' + tl.map(function (t) { return '<button type="button" data-af="' + t[0] + '" class="' + t[2] + (AL.fil === t[0] ? ' on' : '') + '"><b>' + cuenta(fil[t[0]]) + '</b>' + t[1] + '</button>'; }).join('') + '</div>';
+  var fil = { TODAS: function () { return true; }, TEMP: tiene('TEMP'), VIB: tiene('VIB'), CORR: tiene('CORR'), PC: tiene('PC'), VIG: function (m) { return m.n === 1; } };
+  var hayCr = !!(CR.d && CR.d.meta);
+  var tl = hayCr ? [['TEMP', 'Temp.', 'r'], ['VIB', 'Vibración', 'r'], ['CORR', 'Corriente', 'r'], ['PC', 'P. caliente', 'r'], ['VIG', 'Vigilar', 'a']]
+    : [['TEMP', 'Temperatura', 'r'], ['VIB', 'Vibración', 'r'], ['PC', 'Punto caliente', 'r'], ['VIG', 'Vigilar', 'a']];
+  var h = '<div class="altl' + (hayCr ? ' a5' : '') + '">' + tl.map(function (t) { return '<button type="button" data-af="' + t[0] + '" class="' + t[2] + (AL.fil === t[0] ? ' on' : '') + '"><b>' + cuenta(fil[t[0]]) + '</b>' + t[1] + '</button>'; }).join('') + '</div>';
   var l = ms.filter(fil[AL.fil]);
   var card = function (m) {
     var pg = m.it[0].tipo === 'PC' || m.it[0].tipo === 'OBS' ? 'mant' : 'oper';
-    return '<button type="button" class="alc n' + m.n + '" data-at="' + esc(m.tag) + '" data-pg="' + pg + '"><div class="hd"><span class="tg">' + esc(m.tag) + '</span>' + (m.mcc ? '<span class="chip">MCC ' + esc(m.mcc) + '</span>' : '') + '</div><div class="ds">' + esc(m.desc || '') + '</div>' + m.it.map(alLinea).join('') + '</button>';
+    return '<button type="button" class="alc n' + m.n + '" data-at="' + esc(m.tag) + '" data-pg="' + pg + '"' + (m.it[0].tipo === 'CORR' ? ' data-md="corr"' : '') + '><div class="hd"><span class="tg">' + esc(m.tag) + '</span>' + (m.mcc ? '<span class="chip">MCC ' + esc(m.mcc) + '</span>' : '') + '</div><div class="ds">' + esc(m.desc || '') + '</div>' + m.it.map(alLinea).join('') + '</button>';
   };
   if (!AL.d) h += '<div class="card empty">Cargando alertas…</div>';
   if (AL.d && AL.d.sinLecturas) h += '<div class="warn" style="margin:8px 0">Temperatura y vibración tomadas de EVENTOS_RUTAS (última ruta, solo sobre el límite). Para ver también «Vigilar», ejecuta actualizarResumenRutas.</div>';
@@ -1183,7 +1198,7 @@ function alRender() {
     if (rojos.length) h += (AL.fil === 'TODAS' ? '<div class="alh"><span>FUERA DE LÍMITE · ' + rojos.length + '</span></div>' : '') + rojos.map(card).join('');
     if (amar.length) h += (AL.fil === 'TODAS' ? '<div class="alh"><span>VIGILAR · ' + amar.length + '</span></div>' : '') + amar.map(card).join('');
   }
-  h += '<p class="sub" style="font-size:12px;margin-top:10px;line-height:1.4">Se considera la última lectura de cada motor en su ruta. Límites: ' + ((d.limites && d.limites.temp) || 65) + ' °C y ' + String((d.limites && d.limites.vib) || 5).replace('.', ',') + ' mm/s; «Vigilar» desde el 85 % del límite.' + (d.actualizado ? '<br>Rutas leídas el ' + esc(d.actualizado) + '.' : '') + (d.termoFecha ? ' Termografía al ' + esc(d.termoFecha) + '.' : '') + '</p>';
+  h += '<p class="sub" style="font-size:12px;margin-top:10px;line-height:1.4">Se considera la última lectura de cada motor en su ruta. Límites: ' + ((d.limites && d.limites.temp) || 65) + ' °C y ' + String((d.limites && d.limites.vib) || 5).replace('.', ',') + ' mm/s; «Vigilar» desde el 85 % del límite.' + (d.actualizado ? '<br>Rutas leídas el ' + esc(d.actualizado) + '.' : '') + (d.termoFecha ? ' Termografía al ' + esc(d.termoFecha) + '.' : '') + (CR.d && CR.d.meta ? '<br>Corriente: informe PI ' + esc(CR.d.meta.semana) + ' (' + esc(CR.d.meta.fecha) + ')' + (CR.d.meta.vigente ? '' : ', semana anterior') + '; sobre 100 % = fuera de límite, peaks sobre 90 % = vigilar.' : '') + '</p>';
   $('#alSub').textContent = ms.filter(function (m) { return m.n === 2; }).length + ' fuera de límite · ' + ms.filter(function (m) { return m.n === 1; }).length + ' por vigilar';
   $('#alBody').innerHTML = h;
 }
@@ -1192,7 +1207,7 @@ $('#alBody').addEventListener('click', function (e) {
   var f = e.target.closest('[data-af]'); if (f) { AL.fil = AL.fil === f.dataset.af ? 'TODAS' : f.dataset.af; alRender(); return; }
   var b = e.target.closest('[data-at]'); if (!b) return;
   $('#mAl').classList.remove('on');
-  S.page = b.dataset.pg;
+  S.page = b.dataset.pg; if (b.dataset.md) S.mode = b.dataset.md;
   if (S.m && S.m.tag === b.dataset.at) { try { history.replaceState({ tag: S.m.tag, page: S.page }, ''); } catch (x) {} render(); scrollTo(0, 0); return; }
   cargar(b.dataset.at, 'replace'); scrollTo(0, 0);
 });
@@ -1222,6 +1237,7 @@ $('#cfgb').addEventListener('click', function () {
   $('#ajBody').innerHTML = '<p class="sub" style="margin:10px 2px">Conectado a la API <b>' + esc(api) + '</b> · los cambios se registran como <b>' + esc(CFG.nombre || '—') + '</b></p>' +
     '<div id="temaBox">' + temaHtml() + '</div>' +
     '<div id="pqBox">' + pqHtml() + '</div>' +
+    '<div id="crBox">' + crHtmlAjustes() + '</div>' +
     '<button class="ajb" type="button" data-aj="setup">Cambiar URL, clave o nombre</button>' +
     (window.__gas ? '' : '<a class="ajb" href="pc/" target="_blank" rel="noopener" style="text-decoration:none">Abrir versión PC (pantalla ancha)</a>') +
     '<button class="ajb" type="button" data-aj="recargar">Recargar la app</button>' +
@@ -1386,7 +1402,138 @@ function pqRevisar() { if (Date.now() - PQ.chk > PQ_MIN * 60e3 && !document.hidd
 setInterval(pqRevisar, 60e3);
 document.addEventListener('visibilitychange', pqRevisar);
 
-pqIniciar().then(function () { init(); setTimeout(function () { pqSync(false); }, 1500); });
+/* ====== Corriente de motores (informe PI semanal) ======
+   La macro de Excel carga cada lunes el resumen por motor en el Apps Script. La app lo baja una vez
+   (getCorrienteTodo, ~90 kB), lo guarda en el celular y solo muestra el botón «Corriente» en los motores
+   que vienen en ese informe. También se puede cargar el CSV a mano desde Ajustes. */
+var CR = { d: null, ok: true, cargando: false, chk: 0, err: '' };
+try { CR.d = JSON.parse(lsGet('mt_corr') || 'null'); CR.chk = +lsGet('mt_corr_chk') || 0; } catch (e) {}
+function crMotor(tag) { var d = CR.d; if (!d || !d.m || !tag) return null; var m = d.m[nrm(tag)]; return m ? Object.assign({}, d.meta, m) : null; }
+function crSync(forzar) {
+  if (!CR.ok || CR.cargando || (!window.__gas && !window.__mockApi && (!CFG.url || !CFG.key))) return Promise.resolve(false);
+  CR.cargando = true;
+  return run('getCorrienteTodo', forzar || !CR.d ? '' : CR.d.v).then(function (r) {
+    CR.chk = Date.now(); lsSet('mt_corr_chk', String(CR.chk)); CR.err = '';
+    if (r.igual) return false;
+    CR.d = r; lsSet('mt_corr', JSON.stringify(r));
+    alBadge(); if ($('#mAl').classList.contains('on')) alRender();
+    if (S.m && !document.querySelector('.modal.on')) render();
+    return true;
+  }).catch(function (e) { CR.err = errMsg(e); if (/no permitida/i.test(CR.err)) CR.ok = false; return false; })
+    .then(function (x) { CR.cargando = false; pintarCr(); return x; });
+}
+function crNum(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
+function crHoraTxt(m) { m = Math.round(m || 0); return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2); }
+/* Pestaña Operación → Corriente */
+function corrHtml() {
+  var C = crMotor(S.m.tag);
+  if (!C) return '<div class="card empty"><b style="font-size:17px;color:var(--ink)">Sin medición</b><br><small>Este motor no tiene indicación de corriente en el informe PI' + (CR.d && CR.d.meta ? ' (' + esc(CR.d.meta.semana) + ', ' + CR.d.meta.total + ' motores)' : '') + '.</small></div>';
+  var A = parseFloat(String(R().AMP || '').replace(',', '.')) || 0;
+  var amp = function (v) { return A ? Math.round(v / 100 * A) + ' A' : ''; };
+  var est = C.max > 100 ? ['SOBRE 100 %', '#EA7600', '#1F1C19', '#EA7600'] : C.m90 > 0 ? ['SOBRE 90 %', '#FCE9D4', '#7A3E00', '#F3B77A'] : ['NORMAL', '#EEF0C8', '#4A4500', '#BFB800'];
+  var h = '';
+  if (!C.vigente) h += '<div class="warn" style="margin-bottom:8px">Datos de la semana anterior (' + esc(C.semana) + ' · ' + esc(C.fecha) + '): el informe de este lunes aún no llega.</div>';
+  h += '<div class="card bc" style="border-top-color:' + est[3] + '"><div class="hd"><span>CORRIENTE · INFORME PI ' + esc(C.semana) + '</span><span class="st" style="background:' + est[1] + ';color:' + est[2] + '">' + est[0] + '</span></div>' +
+    '<div class="g g3" style="margin-top:4px"><div class="f"><span>Máximo</span><b style="font-size:24px">' + crNum(C.max) + ' <small style="font-size:13px">%</small></b><span>' + amp(C.max) + '</span></div>' +
+    '<div class="f"><span>Promedio</span><b style="font-size:24px">' + crNum(C.prom) + ' <small style="font-size:13px">%</small></b><span>' + amp(C.prom) + '</span></div>' +
+    '<div class="f"><span>Nominal</span><b style="font-size:24px">' + (A ? esc(String(A).replace('.', ',')) + ' <small style="font-size:13px">A</small>' : '—') + '</b><span>placa</span></div></div>' +
+    '<div class="mma" style="grid-template-columns:1fr 1fr"><div><span>Tiempo &gt; 90 %</span><b style="color:' + (C.m90 ? '#9A4A00' : 'var(--ink)') + '">' + crHoraTxt(C.m90) + ' h</b></div><div><span>Tiempo &gt; 100 %</span><b style="color:' + (C.m100 ? '#9A4A00' : 'var(--ink)') + '">' + crHoraTxt(C.m100) + ' h</b></div></div></div>';
+  var Z = [['Bajo < 40 %', '#DDD6C8'], ['Segura 40–90 %', '#BFB800'], ['Advertencia 90–100 %', '#F3B77A'], ['Sobrecarga > 100 %', '#EA7600']];
+  var zs = C.zonas || [];
+  h += '<div class="card"><b style="font-size:15px">Dónde estuvo la corriente</b><div class="cz">' + zs.map(function (z, i) { return z ? '<i style="width:' + z + '%;background:' + Z[i][1] + '"></i>' : ''; }).join('') + '</div>' +
+    '<div class="czl">' + zs.map(function (z, i) { return '<div><span style="background:' + Z[i][1] + '"></span>' + Z[i][0] + ' <b>' + crNum(z) + ' %</b></div>'; }).join('') + '</div></div>';
+  var cv = (C.curva || []).filter(function (v) { return v != null; });
+  if (cv.length > 1) {
+    var W = 340, H = 150, x0 = 30, x1 = W - 6, y0 = 8, y1 = 126, hi = Math.max(130, Math.ceil(Math.max.apply(null, cv) / 10) * 10 + 10), n = C.curva.length;
+    var X = function (k) { return x0 + k / (n - 1) * (x1 - x0); }, Y = function (v) { return y1 - v / hi * (y1 - y0); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Corriente del período en porcentaje de la nominal">';
+    [0, 40, 80, 120].forEach(function (v) { svg += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#EEE9DF"/><text x="' + (x0 - 5) + '" y="' + (Y(v) + 4) + '" font-size="11" fill="#696158" text-anchor="end">' + v + '</text>'; });
+    svg += '<rect x="' + x0 + '" y="' + Y(hi) + '" width="' + (x1 - x0) + '" height="' + (Y(100) - Y(hi)) + '" fill="#EA7600" opacity=".08"/>';
+    svg += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(100) + '" y2="' + Y(100) + '" stroke="#C25E00" stroke-width="1.4" stroke-dasharray="5 4"/><text x="' + (x1 - 2) + '" y="' + (Y(100) - 4) + '" font-size="11" font-weight="700" fill="#9A4A00" text-anchor="end">100 %</text>';
+    svg += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(90) + '" y2="' + Y(90) + '" stroke="#F3B77A" stroke-width="1.2" stroke-dasharray="3 3"/>';
+    var pts = '', seg = [];
+    C.curva.forEach(function (v, k) { if (v == null) { if (pts) seg.push(pts); pts = ''; } else pts += X(k).toFixed(1) + ',' + Y(v).toFixed(1) + ' '; });
+    if (pts) seg.push(pts);
+    seg.forEach(function (p) { svg += '<polyline points="' + p + '" fill="none" stroke="#696158" stroke-width="1.6" stroke-linejoin="round"/>'; });
+    var pe = String(C.periodo || '').match(/(\d\d-\d\d) (\d\d:\d\d) a (\d\d-\d\d) (\d\d:\d\d)/);
+    if (pe) { svg += '<text x="' + x0 + '" y="' + (H - 6) + '" font-size="11" fill="#696158">' + pe[1] + ' ' + pe[2] + '</text><text x="' + x1 + '" y="' + (H - 6) + '" font-size="11" fill="#696158" text-anchor="end">' + pe[3] + ' ' + pe[4] + '</text>'; }
+    h += '<div class="card"><b style="font-size:15px">Corriente del período (% nominal)</b><div class="sub">Cada punto es el máximo de su tramo, así no se pierden los peaks</div>' + svg + '</div>';
+  }
+  var ws = C.semanas || [];
+  if (ws.length > 1) {
+    var mx = Math.max.apply(null, ws.map(function (w) { return w[1]; }).concat([1]));
+    h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Horas sobre 100 % por semana</b><span class="sub">' + ws.length + ' semanas</span></div><div class="wk" style="grid-template-columns:repeat(' + Math.max(ws.length, 4) + ',1fr)">' +
+      ws.map(function (w, i) { var last = i === ws.length - 1; return '<div><b style="font-size:12px;color:' + (w[1] ? '#9A4A00' : '#696158') + '">' + crNum(w[1]) + '</b><i style="height:' + Math.max(2, w[1] / mx * 66) + 'px;background:' + (last ? (w[1] ? '#EA7600' : '#BFB800') : w[1] ? '#F3B77A' : '#DDD6C8') + '"></i>' + esc(w[0]) + '</div>'; }).join('') + '</div></div>';
+  } else h += '<div class="card"><b style="font-size:15px">Horas sobre 100 % por semana</b><div class="sub" style="margin-top:4px">La tendencia se arma con las próximas cargas de los lunes.</div></div>';
+  h += '<div class="cnote">Informe PI ' + esc(C.semana) + ' · datos ' + esc(C.periodo || C.fecha) + ' · cargado ' + esc(C.cargado) + ' por ' + esc(C.origen || 'macro PI') + '. Valores en % de la corriente nominal.</div>';
+  return h;
+}
+/* Alertas: motores sobre 100 % (fuera de límite) y con peaks sobre 90 % (vigilar) */
+function crAlertas() {
+  var d = CR.d, out = []; if (!d || !d.m || !d.meta) return out;
+  var ix = {}; (S.idx || []).forEach(function (r) { ix[nrm(r[0])] = r; });
+  var p = String(d.meta.cargado || '').match(/\d+/g) || [], t = p.length >= 3 ? new Date(+p[2], +p[1] - 1, +p[0], +p[3] || 0, +p[4] || 0).getTime() : 0;
+  Object.keys(d.m).forEach(function (k) {
+    var m = d.m[k]; if (!m.m90) return;
+    var r = ix[k] || [k, '', ''];
+    out.push({ tag: r[0], desc: r[1], mcc: r[2], tipo: 'CORR', nivel: m.m100 > 0 ? 2 : 1, valor: m.max, h90: m.m90, h100: m.m100, t: t, f: d.meta.fecha, fuente: 'Informe PI ' + d.meta.semana });
+  });
+  return out;
+}
+function crHtmlAjustes() {
+  var d = CR.d, mt = d && d.meta;
+  var est = !CR.ok ? 'Falta actualizar el Apps Script (nueva versión de la implementación).' :
+    mt ? 'Semana ' + esc(mt.semana) + ' · datos hasta ' + esc((mt.periodo || '').split(' a ')[1] || mt.fecha) + ' · ' + Object.keys(d.m).length + ' motores<br>Cargado ' + esc(mt.cargado) + ' por ' + esc(mt.origen || 'macro PI') + (mt.vigente ? '' : ' · <b style="color:#9A4A00">semana anterior</b>') :
+    CR.cargando ? 'Buscando datos de corriente…' : 'Aún no hay datos de corriente cargados.';
+  return '<div class="fsec" style="margin-top:14px">CORRIENTE · INFORME PI</div><div class="sub" style="font-size:15px;margin:0 2px 4px;line-height:1.4">' + est + (CR.err && CR.ok ? '<br><span style="color:#B3261E">' + esc(CR.err) + '</span>' : '') + '</div>' +
+    '<label class="ajb" style="cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Cargar CSV de corriente<input type="file" id="crFile" accept=".csv,text/csv" style="display:none"></label>' +
+    '<div class="sub" style="font-size:13px;margin:6px 2px 0">Úsalo si la macro no pudo cargarlo: es el CSV «Corriente_…» que llega en el correo de respaldo. Si un lunes no llega nada, la app y el informe usan los datos de la semana anterior.</div>';
+}
+function pintarCr() { var b = document.getElementById('crBox'); if (b) b.innerHTML = crHtmlAjustes(); }
+/* Lee el CSV de la macro (Fecha;TAG1;TAG2… con coma decimal) y arma el mismo resumen que la macro */
+function crLeerCsv(txt) {
+  var L = txt.replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+  if (L.length < 3) throw new Error('El archivo no tiene datos');
+  var hdr = L[0].split(';');
+  if (!/fecha/i.test(hdr[0]) || hdr.length < 2) throw new Error('No parece el CSV de corriente (falta la columna Fecha)');
+  var fecha = function (s) { var p = String(s).match(/\d+/g) || []; return p.length >= 5 ? new Date(+p[2], +p[1] - 1, +p[0], +p[3], +p[4]) : null; };
+  var rows = L.slice(1).map(function (l) { return l.split(';'); }), t0 = fecha(rows[0][0]), t1 = fecha(rows[1][0]), tn = fecha(rows[rows.length - 1][0]);
+  if (!t0 || !tn) throw new Error('No se entienden las fechas del CSV');
+  var fr = Math.max(1, Math.round((t1 - t0) / 60000)), nR = rows.length, K = Math.min(144, nR), tr = nR / K;
+  var p2 = function (n) { return ('0' + n).slice(-2); }, f = function (d) { return p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  var iso = function (d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':00'; };
+  var motores = [];
+  for (var c = 1; c < hdr.length; c++) {
+    var v = rows.map(function (r) { var s = (r[c] || '').trim(); return s === '' ? null : parseFloat(s.replace(',', '.')); });
+    var nums = v.filter(function (x) { return x != null && !isNaN(x); });
+    if (!nums.length) { motores.push({ tag: hdr[c], n: 0 }); continue; }
+    var s = 0, mx = -1e99, mn = 1e99, c9 = 0, c1 = 0, z = [0, 0, 0, 0];
+    nums.forEach(function (x) { s += x; if (x > mx) mx = x; if (x < mn) mn = x; if (x > 90) c9++; if (x > 100) c1++; z[x < 40 ? 0 : x <= 90 ? 1 : x <= 100 ? 2 : 3]++; });
+    var cur = [];
+    for (var k = 0; k < K; k++) { var b = null; for (var i = Math.floor(k * tr); i < Math.floor((k + 1) * tr); i++) if (v[i] != null && !isNaN(v[i]) && (b == null || v[i] > b)) b = v[i]; cur.push(b == null ? null : Math.round(b * 10) / 10); }
+    var n = nums.length;
+    motores.push({ tag: hdr[c].trim(), prom: s / n, max: mx, min: mn, m90: c9 * fr, m100: c1 * fr, n: n, zonas: z.map(function (q) { return Math.round(1000 * q / n) / 10; }), curva: cur });
+  }
+  return { inicio: iso(t0), fin: iso(tn), periodo: f(t0) + ' a ' + f(tn), frecuencia: fr, origen: 'carga manual (' + (CFG.nombre || 'app') + ')', motores: motores };
+}
+document.addEventListener('change', function (e) {
+  if (e.target.id !== 'crFile' || !e.target.files[0]) return;
+  var fl = e.target.files[0], rd = new FileReader();
+  rd.onload = function () {
+    var d; try { d = crLeerCsv(String(rd.result)); } catch (x) { return toast(errMsg(x)); }
+    d.csv = String(rd.result); d.csvNombre = fl.name;
+    toast('Cargando ' + d.motores.length + ' motores…');
+    run('cargarCorrientes', d).then(function (r) { toast('Corriente ' + r.semana + ' cargada · ' + r.sobre100 + ' sobre 100 %'); return crSync(true); })
+      .catch(function (x) { toast('No se pudo cargar: ' + errMsg(x)); });
+  };
+  rd.readAsText(fl, 'utf-8');
+  e.target.value = '';
+});
+function crRevisar() { if (Date.now() - CR.chk > PQ_MIN * 60e3 && !document.hidden) crSync(false); }
+setInterval(crRevisar, 60e3);
+document.addEventListener('visibilitychange', crRevisar);
+
+pqIniciar().then(function () { init(); setTimeout(function () { pqSync(false); crSync(false); }, 1500); });
 </script>
 </body>
 </html>
